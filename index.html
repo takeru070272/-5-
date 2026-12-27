@@ -1,0 +1,240 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Block World</title>
+<style>
+* {
+    box-sizing: border-box;
+}
+body {
+    margin: 0;
+    overflow: hidden;
+    font-family: sans-serif;
+    background: #87ceeb;
+}
+#game {
+    width: 100vw;
+    height: 100vh;
+}
+#info {
+    position: absolute;
+    top: 15px;
+    left: 15px;
+    color: white;
+    background: #0008;
+    padding: 12px;
+    border-radius: 8px;
+    pointer-events: none;
+}
+#crosshair {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    color: white;
+    font-size: 28px;
+    transform: translate(-50%,-50%);
+    pointer-events: none;
+}
+#start {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%,-50%);
+    padding: 18px 30px;
+    font-size: 20px;
+    cursor: pointer;
+}
+#hotbar {
+    position: absolute;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 5px;
+}
+.slot {
+    width: 55px;
+    height: 55px;
+    border: 3px solid white;
+    background: #555b;
+    color: white;
+    display: grid;
+    place-items: center;
+    font-size: 12px;
+}
+.slot:first-child {
+    border-color: yellow;
+}
+</style>
+</head>
+<body>
+
+<div id="game"></div>
+
+<div id="info">
+    My Block World<br>
+    WASD：移動<br>
+    SPACE：ジャンプ<br>
+    マウス：視点変更
+</div>
+
+<div id="crosshair">+</div>
+
+<button id="start">ゲームスタート</button>
+
+<div id="hotbar">
+    <div class="slot">草</div>
+    <div class="slot">土</div>
+    <div class="slot">石</div>
+    <div class="slot">木</div>
+    <div class="slot">砂</div>
+</div>
+
+<script type="module">
+import * as THREE from
+'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+
+import { PointerLockControls } from
+'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/PointerLockControls.js';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb, 20, 60);
+
+const camera = new THREE.PerspectiveCamera(
+    75, window.innerWidth/window.innerHeight, 0.1, 1000
+);
+
+camera.position.set(8, 3, 8);
+
+const renderer = new THREE.WebGLRenderer({
+    antialias: true
+});
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+document.getElementById("game").appendChild(renderer.domElement);
+
+const controls = new PointerLockControls(camera, document.body);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x668855, 2));
+
+const sun = new THREE.DirectionalLight(0xffffff, 2);
+sun.position.set(10, 20, 10);
+scene.add(sun);
+
+const grassMaterial = new THREE.MeshLambertMaterial({color: 0x55aa33});
+const dirtMaterial = new THREE.MeshLambertMaterial({color: 0x79502d});
+const stoneMaterial = new THREE.MeshLambertMaterial({color: 0x888888});
+
+const cubeGeometry = new THREE.BoxGeometry(1, 1, 1);
+
+function addBlock(x, y, z, material) {
+    const block = new THREE.Mesh(cubeGeometry, material);
+    block.position.set(x, y, z);
+    scene.add(block);
+}
+
+for(let x = 0; x < 20; x++) {
+    for(let z = 0; z < 20; z++) {
+        addBlock(x, 0, z, grassMaterial);
+        addBlock(x, -1, z, dirtMaterial);
+        addBlock(x, -2, z, stoneMaterial);
+    }
+}
+
+// 木を作る
+function addTree(x, z) {
+    const wood = new THREE.MeshLambertMaterial({color: 0x80502a});
+    const leaves = new THREE.MeshLambertMaterial({color: 0x238b32});
+
+    for(let y = 1; y < 4; y++) {
+        addBlock(x, y, z, wood);
+    }
+
+    for(let dx = -1; dx <= 1; dx++) {
+        for(let dz = -1; dz <= 1; dz++) {
+            addBlock(x+dx, 4, z+dz, leaves);
+        }
+    }
+    addBlock(x, 5, z, leaves);
+}
+
+addTree(4, 5);
+addTree(12, 8);
+addTree(16, 15);
+
+camera.position.set(8, 3, 8);
+
+const keys = {};
+let velocityY = 0;
+let grounded = false;
+
+document.addEventListener("keydown", e => {
+    keys[e.code] = true;
+
+    if(e.code === "Space" && grounded && controls.isLocked) {
+        velocityY = 7;
+        grounded = false;
+    }
+});
+
+document.addEventListener("keyup", e => {
+    keys[e.code] = false;
+});
+
+document.getElementById("start").addEventListener("click", () => {
+    controls.lock();
+});
+
+controls.addEventListener("lock", () => {
+    document.getElementById("start").style.display = "none";
+});
+
+controls.addEventListener("unlock", () => {
+    document.getElementById("start").style.display = "block";
+});
+
+const clock = new THREE.Clock();
+
+function animate() {
+    requestAnimationFrame(animate);
+
+    const delta = Math.min(clock.getDelta(), 0.05);
+    const speed = 6;
+
+    if(controls.isLocked) {
+        if(keys["KeyW"]) controls.moveForward(speed * delta);
+        if(keys["KeyS"]) controls.moveForward(-speed * delta);
+        if(keys["KeyA"]) controls.moveRight(-speed * delta);
+        if(keys["KeyD"]) controls.moveRight(speed * delta);
+
+        velocityY -= 20 * delta;
+        camera.position.y += velocityY * delta;
+
+        if(camera.position.y <= 2.6) {
+            camera.position.y = 2.6;
+            velocityY = 0;
+            grounded = true;
+        }
+
+        camera.position.x = THREE.MathUtils.clamp(camera.position.x, 0, 19);
+        camera.position.z = THREE.MathUtils.clamp(camera.position.z, 0, 19);
+    }
+
+    renderer.render(scene, camera);
+}
+
+animate();
+
+window.addEventListener("resize", () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+
+</body>
+</html>
